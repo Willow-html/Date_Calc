@@ -33,6 +33,13 @@
     html:not(.dark) input[type="date"]::-webkit-calendar-picker-indicator {
       filter: invert(0.2);
     }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
   </style>
 </head>
 <body class="bg-slate-100 dark:bg-darkBg text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-16">
@@ -71,8 +78,9 @@
     <!-- Main Result Card -->
     <section id="heroCard" class="bg-white dark:bg-darkCard rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800/80 shadow-xl text-center space-y-3 transition-all">
       <div class="flex justify-center">
-        <span id="heroEventBadge" class="inline-block px-4 py-1 rounded-full text-sm font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/90 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
-          未命名事件
+        <span id="heroEventBadge" class="inline-flex items-center gap-1.5 px-4 py-1 rounded-full text-sm font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/90 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+          <span id="heroColorDot" class="w-2.5 h-2.5 rounded-full bg-white border border-slate-300"></span>
+          <span id="heroEventText">未命名事件</span>
         </span>
       </div>
 
@@ -144,6 +152,17 @@
         />
       </div>
 
+      <!-- 5-Color Category Selector -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-medium text-slate-600 dark:text-slate-300">顏色分類</span>
+          <span id="selectedColorLabelHint" class="text-xs text-slate-500 dark:text-slate-400">白</span>
+        </div>
+        <div id="colorPickerContainer" class="grid grid-cols-5 gap-2">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
       <!-- Include Today Toggle -->
       <div class="flex items-center justify-between bg-slate-100 dark:bg-darkInput border border-slate-200 dark:border-slate-700/80 rounded-2xl px-4 py-3.5">
         <div class="pr-3">
@@ -172,7 +191,7 @@
     </section>
 
     <!-- Saved Events List & Backup Section -->
-    <section class="bg-white dark:bg-darkCard rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800/80 shadow-lg space-y-4">
+    <section class="bg-white dark:bg-darkCard rounded-3xl p-5 border border-slate-200/80 dark:border-slate-800/80 shadow-lg space-y-3.5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
@@ -212,13 +231,46 @@
         </div>
       </div>
 
-      <p class="text-xs text-slate-500 dark:text-slate-400">點擊紀錄可帶入上方查看詳細資訊；點擊圖釘可置頂重要事件。</p>
+      <!-- Color Filter Bar + Edit Category Names Button -->
+      <div id="colorFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <!-- Injected via JS -->
+      </div>
+
+      <p class="text-xs text-slate-500 dark:text-slate-400">點擊紀錄可帶入上方查看；點擊色點可快速切換分類，點擊圖釘可置頂。</p>
 
       <!-- List Container -->
       <div id="savedListContainer" class="space-y-2.5">
         <!-- Items injected via JS -->
       </div>
     </section>
+  </div>
+
+  <!-- Edit Category Names Modal -->
+  <div id="categoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-darkCard border border-slate-200 dark:border-slate-700 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold flex items-center gap-2">
+          <span>✎ 設定顏色分類名稱</span>
+        </h3>
+        <button id="resetCategoryNamesBtn" type="button" class="text-xs text-slate-400 hover:text-indigo-500 underline">
+          恢復預設
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        可為五種顏色設定專屬分類名稱（例如：課業、旅行、重要、生活）。
+      </p>
+      <div id="categoryInputsContainer" class="space-y-2.5">
+        <!-- Injected via JS -->
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button id="cancelCategoryBtn" type="button" class="flex-1 py-2.5 rounded-2xl bg-slate-100 dark:bg-darkInput text-slate-600 dark:text-slate-300 font-semibold text-sm transition">
+          取消
+        </button>
+        <button id="saveCategoryBtn" type="button" class="flex-1 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">
+          儲存設定
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Import Mode Modal -->
@@ -249,11 +301,51 @@
 
   <script>
     const STORAGE_KEY = 'date_countdown_records_v2';
+    const CATEGORY_NAMES_KEY = 'date_countdown_category_names_v1';
     const THEME_KEY = 'date_countdown_theme';
     const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
+    // 5 Color Category Definitions (White first, followed by Yellow, Blue, Green, Pink)
+    const COLOR_ORDER = ['white', 'yellow', 'blue', 'green', 'pink'];
+    const COLOR_CONFIG = {
+      white: {
+        defaultName: '白',
+        dotClass: 'bg-white dark:bg-slate-200 border-slate-300 dark:border-slate-500',
+        cardClass: 'bg-slate-50 dark:bg-darkInput/80 border-slate-200/90 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-slate-600'
+      },
+      yellow: {
+        defaultName: '黃',
+        dotClass: 'bg-amber-400 border-amber-500/40',
+        cardClass: 'bg-amber-50/90 dark:bg-amber-950/30 border-amber-300/90 dark:border-amber-700/70 hover:border-amber-400'
+      },
+      blue: {
+        defaultName: '藍',
+        dotClass: 'bg-sky-400 border-sky-500/40',
+        cardClass: 'bg-sky-50/90 dark:bg-sky-950/30 border-sky-300/90 dark:border-sky-700/70 hover:border-sky-400'
+      },
+      green: {
+        defaultName: '綠',
+        dotClass: 'bg-emerald-400 border-emerald-500/40',
+        cardClass: 'bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-300/90 dark:border-emerald-700/70 hover:border-emerald-400'
+      },
+      pink: {
+        defaultName: '粉',
+        dotClass: 'bg-rose-400 border-rose-500/40',
+        cardClass: 'bg-rose-50/90 dark:bg-rose-950/30 border-rose-300/90 dark:border-rose-700/70 hover:border-rose-400'
+      }
+    };
+
     // State
     let savedEvents = [];
+    let categoryNames = {
+      white: '白',
+      yellow: '黃',
+      blue: '藍',
+      green: '綠',
+      pink: '粉'
+    };
+    let selectedInputColor = 'white';
+    let activeFilterColor = 'all'; // 'all' | 'white' | 'yellow' | 'blue' | 'green' | 'pink'
     let selectedEventId = null;
     let pendingImportData = null;
 
@@ -263,8 +355,8 @@
     const sunIcon = document.getElementById('sunIcon');
     const moonIcon = document.getElementById('moonIcon');
 
-    const heroCard = document.getElementById('heroCard');
-    const heroEventBadge = document.getElementById('heroEventBadge');
+    const heroColorDot = document.getElementById('heroColorDot');
+    const heroEventText = document.getElementById('heroEventText');
     const heroStatusLabel = document.getElementById('heroStatusLabel');
     const heroTotalDays = document.getElementById('heroTotalDays');
     const heroYMD = document.getElementById('heroYMD');
@@ -274,12 +366,20 @@
     const targetDateInput = document.getElementById('targetDateInput');
     const setTodayBtn = document.getElementById('setTodayBtn');
     const eventNameInput = document.getElementById('eventNameInput');
+    const colorPickerContainer = document.getElementById('colorPickerContainer');
+    const selectedColorLabelHint = document.getElementById('selectedColorLabelHint');
     const includeTodayToggle = document.getElementById('includeTodayToggle');
     const saveEventBtn = document.getElementById('saveEventBtn');
-    const saveBtnText = document.getElementById('saveBtnText');
 
     const savedCountBadge = document.getElementById('savedCountBadge');
+    const colorFilterBar = document.getElementById('colorFilterBar');
     const savedListContainer = document.getElementById('savedListContainer');
+
+    const categoryModal = document.getElementById('categoryModal');
+    const categoryInputsContainer = document.getElementById('categoryInputsContainer');
+    const resetCategoryNamesBtn = document.getElementById('resetCategoryNamesBtn');
+    const cancelCategoryBtn = document.getElementById('cancelCategoryBtn');
+    const saveCategoryBtn = document.getElementById('saveCategoryBtn');
 
     const exportBackupBtn = document.getElementById('exportBackupBtn');
     const importBackupBtn = document.getElementById('importBackupBtn');
@@ -314,9 +414,6 @@
       return `${dateObj.getFullYear()}年${dateObj.getMonth() + 1}月${dateObj.getDate()}日 ${WEEKDAYS[dateObj.getDay()]}`;
     }
 
-    /**
-     * Exact calendar difference in Years, Months, Days between two dates.
-     */
     function calculateExactYMD(dateA, dateB, includeOneDay = false) {
       let start = new Date(dateA.getFullYear(), dateA.getMonth(), dateA.getDate());
       let end = new Date(dateB.getFullYear(), dateB.getMonth(), dateB.getDate());
@@ -377,6 +474,10 @@
       }, 2400);
     }
 
+    function normalizeColorKey(color) {
+      return COLOR_ORDER.includes(color) ? color : 'white';
+    }
+
     // Theme Management
     function applyTheme(theme) {
       const htmlEl = document.documentElement;
@@ -397,6 +498,150 @@
       applyTheme(isDark ? 'light' : 'dark');
     });
 
+    // Render 5-Color Selector in Input Form (White -> Yellow -> Blue -> Green -> Pink)
+    function renderColorPicker() {
+      const currentColor = normalizeColorKey(selectedInputColor);
+      selectedColorLabelHint.textContent = categoryNames[currentColor] || COLOR_CONFIG[currentColor].defaultName;
+      colorPickerContainer.innerHTML = '';
+
+      COLOR_ORDER.forEach((colorKey) => {
+        const cfg = COLOR_CONFIG[colorKey];
+        const label = categoryNames[colorKey] || cfg.defaultName;
+        const isSelected = currentColor === colorKey;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border text-xs font-semibold transition active:scale-95 ${
+          isSelected
+            ? 'bg-indigo-600/10 dark:bg-indigo-500/20 border-indigo-500 text-indigo-700 dark:text-indigo-200 ring-1 ring-indigo-500'
+            : 'bg-slate-100 dark:bg-darkInput border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
+        }`;
+
+        btn.innerHTML = `
+          <span class="w-3 h-3 rounded-full border shrink-0 ${cfg.dotClass}"></span>
+          <span class="truncate">${escapeHtml(label)}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          selectedInputColor = colorKey;
+          renderColorPicker();
+          updateCalculationDisplay();
+        });
+
+        colorPickerContainer.appendChild(btn);
+      });
+    }
+
+    // Render Filter Bar (All -> White -> Yellow -> Blue -> Green -> Pink + Edit Category Name Button)
+    function renderColorFilterBar() {
+      colorFilterBar.innerHTML = '';
+
+      // 1. "全色" Button
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      const isAllActive = activeFilterColor === 'all';
+      allBtn.className = `px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition border ${
+        isAllActive
+          ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100 shadow-sm'
+          : 'bg-slate-100 dark:bg-darkInput text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+      }`;
+      allBtn.textContent = '全色';
+      allBtn.addEventListener('click', () => {
+        activeFilterColor = 'all';
+        renderColorFilterBar();
+        renderSavedList();
+      });
+      colorFilterBar.appendChild(allBtn);
+
+      // 2. Five Color Pills (White first, then Yellow, Blue, Green, Pink)
+      COLOR_ORDER.forEach((colorKey) => {
+        const cfg = COLOR_CONFIG[colorKey];
+        const label = categoryNames[colorKey] || cfg.defaultName;
+        const isActive = activeFilterColor === colorKey;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition border ${
+          isActive
+            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+            : 'bg-white dark:bg-darkInput text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+        }`;
+        btn.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full border shrink-0 ${cfg.dotClass}"></span>
+          <span>${escapeHtml(label)}</span>
+        `;
+        btn.addEventListener('click', () => {
+          activeFilterColor = activeFilterColor === colorKey ? 'all' : colorKey;
+          renderColorFilterBar();
+          renderSavedList();
+        });
+        colorFilterBar.appendChild(btn);
+      });
+
+      // 3. "✎ 分類名" Button
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 bg-slate-100 dark:bg-darkInput hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition';
+      editBtn.innerHTML = `<span>✎ 分類名</span>`;
+      editBtn.addEventListener('click', openCategoryModal);
+      colorFilterBar.appendChild(editBtn);
+    }
+
+    // Category Name Modal Handlers
+    function openCategoryModal() {
+      categoryInputsContainer.innerHTML = '';
+      COLOR_ORDER.forEach((colorKey) => {
+        const cfg = COLOR_CONFIG[colorKey];
+        const currentLabel = categoryNames[colorKey] || cfg.defaultName;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2.5';
+        row.innerHTML = `
+          <span class="w-5 h-5 rounded-full border shrink-0 ${cfg.dotClass}"></span>
+          <input
+            type="text"
+            maxlength="10"
+            data-cat-color="${colorKey}"
+            value="${escapeHtml(currentLabel)}"
+            placeholder="預設：${cfg.defaultName}"
+            class="cat-name-input flex-1 bg-slate-100 dark:bg-darkInput border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        `;
+        categoryInputsContainer.appendChild(row);
+      });
+
+      categoryModal.classList.remove('hidden');
+      categoryModal.classList.add('flex');
+    }
+
+    function closeCategoryModal() {
+      categoryModal.classList.add('hidden');
+      categoryModal.classList.remove('flex');
+    }
+
+    resetCategoryNamesBtn.addEventListener('click', () => {
+      document.querySelectorAll('.cat-name-input').forEach((input) => {
+        const key = input.getAttribute('data-cat-color');
+        input.value = COLOR_CONFIG[key].defaultName;
+      });
+    });
+
+    cancelCategoryBtn.addEventListener('click', closeCategoryModal);
+
+    saveCategoryBtn.addEventListener('click', () => {
+      document.querySelectorAll('.cat-name-input').forEach((input) => {
+        const key = input.getAttribute('data-cat-color');
+        const val = input.value.trim();
+        categoryNames[key] = val || COLOR_CONFIG[key].defaultName;
+      });
+      localStorage.setItem(CATEGORY_NAMES_KEY, JSON.stringify(categoryNames));
+      renderColorPicker();
+      renderColorFilterBar();
+      renderSavedList();
+      closeCategoryModal();
+      showToast('已更新顏色分類名稱');
+    });
+
     // Update Hero Card Display
     function updateCalculationDisplay() {
       const today = getTodayMidnight();
@@ -405,10 +650,12 @@
       const targetDate = parseLocalDate(targetDateInput.value);
       const includeToday = includeTodayToggle.checked;
       const eventName = eventNameInput.value.trim() || '未命名事件';
+      const colorKey = normalizeColorKey(selectedInputColor);
 
       const diff = calculateExactYMD(today, targetDate, includeToday);
 
-      heroEventBadge.textContent = eventName;
+      heroColorDot.className = `w-2.5 h-2.5 rounded-full border ${COLOR_CONFIG[colorKey].dotClass}`;
+      heroEventText.textContent = eventName;
 
       if (targetDate.getTime() === today.getTime() && !includeToday) {
         heroStatusLabel.textContent = '目標日期就是今天';
@@ -440,7 +687,17 @@
 
     // Render Saved List
     function renderSavedList() {
-      savedCountBadge.textContent = savedEvents.length;
+      const sortedAll = getSortedEvents();
+      const filteredEvents =
+        activeFilterColor === 'all'
+          ? sortedAll
+          : sortedAll.filter((ev) => normalizeColorKey(ev.color) === activeFilterColor);
+
+      savedCountBadge.textContent =
+        activeFilterColor === 'all'
+          ? savedEvents.length
+          : `${filteredEvents.length}/${savedEvents.length}`;
+
       savedListContainer.innerHTML = '';
 
       if (savedEvents.length === 0) {
@@ -452,38 +709,52 @@
         return;
       }
 
-      const today = getTodayMidnight();
-      const sortedEvents = getSortedEvents();
+      if (filteredEvents.length === 0) {
+        const filterLabel = categoryNames[activeFilterColor] || activeFilterColor;
+        savedListContainer.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-2xl bg-slate-50 dark:bg-darkInput/50 border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-400">
+            目前「${escapeHtml(filterLabel)}」分類下沒有日期紀錄。
+          </div>
+        `;
+        return;
+      }
 
-      sortedEvents.forEach((item) => {
+      const today = getTodayMidnight();
+
+      filteredEvents.forEach((item) => {
         const targetDate = parseLocalDate(item.date);
         const diff = calculateExactYMD(today, targetDate, item.includeToday);
         const ymdText = formatYMDText(diff);
         const isSelected = item.id === selectedEventId;
         const isPinned = Boolean(item.pinned);
+        const colorKey = normalizeColorKey(item.color);
+        const cfg = COLOR_CONFIG[colorKey];
+        const catLabel = categoryNames[colorKey] || cfg.defaultName;
 
         const statusTag = diff.isFutureOrToday
           ? `<span class="text-indigo-600 dark:text-sky-400 font-bold">還有 ${diff.totalDays.toLocaleString()} 天</span>`
           : `<span class="text-amber-600 dark:text-amber-400 font-bold">已過 ${diff.totalDays.toLocaleString()} 天</span>`;
 
-        let cardBorderStyle = 'bg-slate-50 dark:bg-darkInput/80 border-slate-200/80 dark:border-slate-700/70 hover:border-indigo-300 dark:hover:border-slate-600';
-        if (isSelected) {
-          cardBorderStyle = 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-500';
-        } else if (isPinned) {
-          cardBorderStyle = 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-700/60 hover:border-amber-400';
-        }
+        const ringStyle = isSelected ? 'ring-2 ring-indigo-500 dark:ring-indigo-400' : '';
 
         const card = document.createElement('div');
-        card.className = `group relative flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${cardBorderStyle}`;
+        card.className = `group relative flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${cfg.cardClass} ${ringStyle}`;
 
         card.innerHTML = `
           <div class="min-w-0 flex-1 pr-2">
-            <div class="flex items-center gap-1.5">
-              ${isPinned ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-semibold shrink-0">置頂</span>' : ''}
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <!-- Quick Cycle Color Dot -->
+              <button
+                type="button"
+                data-cycle-color-id="${item.id}"
+                title="點擊切換顏色分類（目前：${escapeHtml(catLabel)}）"
+                class="cycle-color-btn w-3.5 h-3.5 rounded-full border shrink-0 hover:scale-125 transition ${cfg.dotClass}"
+              ></button>
+              ${isPinned ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-200/80 dark:bg-amber-900/80 text-amber-800 dark:text-amber-200 font-semibold shrink-0">置頂</span>' : ''}
               <span class="font-bold text-sm truncate">${escapeHtml(item.name)}</span>
               ${item.includeToday ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 font-medium shrink-0">+1天</span>' : ''}
             </div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 pl-5">
               ${item.date} · <span class="font-semibold text-slate-700 dark:text-slate-200">${ymdText}</span>
             </div>
           </div>
@@ -499,8 +770,8 @@
               aria-label="${isPinned ? '取消置頂' : '釘選置頂'}"
               class="pin-btn p-2 rounded-xl transition ${
                 isPinned
-                  ? 'text-amber-500 bg-amber-500/15 hover:bg-amber-500/25'
-                  : 'text-slate-400 hover:text-amber-500 hover:bg-amber-500/10'
+                  ? 'text-rose-500 bg-rose-500/15 hover:bg-rose-500/25'
+                  : 'text-slate-400 hover:text-rose-500 hover:bg-rose-500/10'
               }"
             >
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${isPinned ? 'fill-current' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -526,11 +797,19 @@
 
         // Click item to load into top Hero card & scroll smoothly
         card.addEventListener('click', (e) => {
-          if (e.target.closest('.delete-btn') || e.target.closest('.pin-btn')) return;
+          if (
+            e.target.closest('.delete-btn') ||
+            e.target.closest('.pin-btn') ||
+            e.target.closest('.cycle-color-btn')
+          ) {
+            return;
+          }
           selectedEventId = item.id;
           targetDateInput.value = item.date;
           eventNameInput.value = item.name;
           includeTodayToggle.checked = !!item.includeToday;
+          selectedInputColor = normalizeColorKey(item.color);
+          renderColorPicker();
           updateCalculationDisplay();
           renderSavedList();
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -538,6 +817,27 @@
         });
 
         savedListContainer.appendChild(card);
+      });
+
+      // Attach quick color cycle handlers
+      document.querySelectorAll('.cycle-color-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.getAttribute('data-cycle-color-id');
+          const targetItem = savedEvents.find((ev) => ev.id === id);
+          if (!targetItem) return;
+          const currentIdx = COLOR_ORDER.indexOf(normalizeColorKey(targetItem.color));
+          const nextColor = COLOR_ORDER[(currentIdx + 1) % COLOR_ORDER.length];
+          targetItem.color = nextColor;
+          if (selectedEventId === id) {
+            selectedInputColor = nextColor;
+            renderColorPicker();
+            updateCalculationDisplay();
+          }
+          persistEvents();
+          renderSavedList();
+          showToast(`已切換為「${categoryNames[nextColor]}」分類`);
+        });
       });
 
       // Attach pin handlers
@@ -580,6 +880,24 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedEvents));
     }
 
+    function loadCategoryNames() {
+      try {
+        const raw = localStorage.getItem(CATEGORY_NAMES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            COLOR_ORDER.forEach((key) => {
+              if (typeof parsed[key] === 'string' && parsed[key].trim()) {
+                categoryNames[key] = parsed[key].trim();
+              }
+            });
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load category names:', e);
+      }
+    }
+
     function loadEvents() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -588,7 +906,8 @@
           if (Array.isArray(parsed)) {
             savedEvents = parsed.map((item) => ({
               ...item,
-              pinned: Boolean(item.pinned)
+              pinned: Boolean(item.pinned),
+              color: normalizeColorKey(item.color)
             }));
             return;
           }
@@ -596,14 +915,15 @@
       } catch (e) {
         console.error('Failed to load events:', e);
       }
-      // Default sample record if empty
+      // Default sample record if empty (White)
       savedEvents = [
         {
           id: 'default-iphone17',
           name: 'iPhone17六年',
           date: '2032-02-20',
           includeToday: false,
-          pinned: false
+          pinned: false,
+          color: 'white'
         }
       ];
       persistEvents();
@@ -659,13 +979,15 @@
       }
       const nameVal = eventNameInput.value.trim() || '未命名事件';
       const includeTodayVal = includeTodayToggle.checked;
+      const colorVal = normalizeColorKey(selectedInputColor);
 
       const newRecord = {
         id: 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name: nameVal,
         date: dateVal,
         includeToday: includeTodayVal,
-        pinned: false
+        pinned: false,
+        color: colorVal
       };
 
       savedEvents.unshift(newRecord);
@@ -673,15 +995,16 @@
       persistEvents();
       renderSavedList();
       updateCalculationDisplay();
-      showToast(`已儲存「${nameVal}」到清單`);
+      showToast(`已儲存「${nameVal}」（${categoryNames[colorVal]}）`);
     });
 
     // Export JSON Backup
     exportBackupBtn.addEventListener('click', () => {
       const backupPayload = {
         app: 'DateCountdownCalculator',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
+        categoryNames: categoryNames,
         records: savedEvents
       };
 
@@ -721,6 +1044,18 @@
             throw new Error('格式不符');
           }
 
+          // Restore custom category names if present in backup
+          if (parsed && parsed.categoryNames && typeof parsed.categoryNames === 'object') {
+            COLOR_ORDER.forEach((key) => {
+              if (typeof parsed.categoryNames[key] === 'string' && parsed.categoryNames[key].trim()) {
+                categoryNames[key] = parsed.categoryNames[key].trim();
+              }
+            });
+            localStorage.setItem(CATEGORY_NAMES_KEY, JSON.stringify(categoryNames));
+            renderColorPicker();
+            renderColorFilterBar();
+          }
+
           const validRecords = records
             .filter((r) => r && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
             .map((r) => ({
@@ -728,7 +1063,8 @@
               name: String(r.name || '未命名事件'),
               date: r.date,
               includeToday: Boolean(r.includeToday),
-              pinned: Boolean(r.pinned)
+              pinned: Boolean(r.pinned),
+              color: normalizeColorKey(r.color)
             }));
 
           if (validRecords.length === 0) {
@@ -786,6 +1122,7 @@
       const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
       applyTheme(savedTheme);
 
+      loadCategoryNames();
       loadEvents();
 
       const sorted = getSortedEvents();
@@ -795,10 +1132,14 @@
         targetDateInput.value = first.date;
         eventNameInput.value = first.name;
         includeTodayToggle.checked = !!first.includeToday;
+        selectedInputColor = normalizeColorKey(first.color);
       } else {
         targetDateInput.value = formatYYYYMMDD(getTodayMidnight());
+        selectedInputColor = 'white';
       }
 
+      renderColorPicker();
+      renderColorFilterBar();
       updateCalculationDisplay();
       renderSavedList();
     })();
