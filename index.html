@@ -754,8 +754,10 @@
               <span class="font-bold text-sm truncate">${escapeHtml(item.name)}</span>
               ${item.includeToday ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 font-medium shrink-0">+1天</span>' : ''}
             </div>
-            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 pl-5">
-              ${item.date} · <span class="font-semibold text-slate-700 dark:text-slate-200">${ymdText}</span>
+            <!-- Target Date & Exact YMD on two separate lines, aligned flush-left under the color dot -->
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 space-y-0.5">
+              <div>${item.date}</div>
+              <div class="font-semibold text-slate-700 dark:text-slate-200">${ymdText}</div>
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
