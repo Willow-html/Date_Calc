@@ -139,7 +139,7 @@
         <input
           type="text"
           id="eventNameInput"
-          placeholder="例如：論文口試、日本旅行..."
+          placeholder="例如：iPhone17六年、論文口試、日本旅行..."
           class="w-full bg-slate-100 dark:bg-darkInput border border-slate-200 dark:border-slate-700/80 rounded-2xl px-4 py-3 text-base font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
       </div>
@@ -180,7 +180,7 @@
           <span id="savedCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-darkInput text-slate-600 dark:text-slate-300">0</span>
         </div>
 
-        <!-- Backup Import / Export Buttons (Icons Swapped) -->
+        <!-- Backup Import / Export Buttons -->
         <div class="flex items-center gap-1.5">
           <button
             type="button"
@@ -212,7 +212,7 @@
         </div>
       </div>
 
-      <p class="text-xs text-slate-500 dark:text-slate-400">點擊任一紀錄可帶入上方查看詳細「幾年幾月幾天」與倒數資訊。</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">點擊紀錄可帶入上方查看詳細資訊；點擊圖釘可置頂重要事件。</p>
 
       <!-- List Container -->
       <div id="savedListContainer" class="space-y-2.5">
@@ -429,6 +429,15 @@
       heroTargetFullDate.textContent = formatChineseDate(targetDate);
     }
 
+    // Sort helper: pinned events always appear at the top while preserving relative order
+    function getSortedEvents() {
+      return [...savedEvents].sort((a, b) => {
+        const pinA = a.pinned ? 1 : 0;
+        const pinB = b.pinned ? 1 : 0;
+        return pinB - pinA;
+      });
+    }
+
     // Render Saved List
     function renderSavedList() {
       savedCountBadge.textContent = savedEvents.length;
@@ -444,27 +453,33 @@
       }
 
       const today = getTodayMidnight();
+      const sortedEvents = getSortedEvents();
 
-      savedEvents.forEach((item) => {
+      sortedEvents.forEach((item) => {
         const targetDate = parseLocalDate(item.date);
         const diff = calculateExactYMD(today, targetDate, item.includeToday);
         const ymdText = formatYMDText(diff);
         const isSelected = item.id === selectedEventId;
+        const isPinned = Boolean(item.pinned);
 
         const statusTag = diff.isFutureOrToday
           ? `<span class="text-indigo-600 dark:text-sky-400 font-bold">還有 ${diff.totalDays.toLocaleString()} 天</span>`
           : `<span class="text-amber-600 dark:text-amber-400 font-bold">已過 ${diff.totalDays.toLocaleString()} 天</span>`;
 
+        let cardBorderStyle = 'bg-slate-50 dark:bg-darkInput/80 border-slate-200/80 dark:border-slate-700/70 hover:border-indigo-300 dark:hover:border-slate-600';
+        if (isSelected) {
+          cardBorderStyle = 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-500';
+        } else if (isPinned) {
+          cardBorderStyle = 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-700/60 hover:border-amber-400';
+        }
+
         const card = document.createElement('div');
-        card.className = `group relative flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${
-          isSelected
-            ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-500'
-            : 'bg-slate-50 dark:bg-darkInput/80 border-slate-200/80 dark:border-slate-700/70 hover:border-indigo-300 dark:hover:border-slate-600'
-        }`;
+        card.className = `group relative flex items-center justify-between p-3.5 rounded-2xl border transition cursor-pointer ${cardBorderStyle}`;
 
         card.innerHTML = `
-          <div class="min-w-0 flex-1 pr-3">
-            <div class="flex items-center gap-2">
+          <div class="min-w-0 flex-1 pr-2">
+            <div class="flex items-center gap-1.5">
+              ${isPinned ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-semibold shrink-0">置頂</span>' : ''}
               <span class="font-bold text-sm truncate">${escapeHtml(item.name)}</span>
               ${item.includeToday ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 font-medium shrink-0">+1天</span>' : ''}
             </div>
@@ -472,13 +487,31 @@
               ${item.date} · <span class="font-semibold text-slate-700 dark:text-slate-200">${ymdText}</span>
             </div>
           </div>
-          <div class="flex items-center gap-2.5 shrink-0">
-            <div class="text-right text-xs">
+          <div class="flex items-center gap-1 shrink-0">
+            <div class="text-right text-xs mr-1">
               ${statusTag}
             </div>
+            <!-- Pin Button -->
+            <button
+              type="button"
+              data-pin-id="${item.id}"
+              title="${isPinned ? '取消置頂' : '釘選置頂'}"
+              aria-label="${isPinned ? '取消置頂' : '釘選置頂'}"
+              class="pin-btn p-2 rounded-xl transition ${
+                isPinned
+                  ? 'text-amber-500 bg-amber-500/15 hover:bg-amber-500/25'
+                  : 'text-slate-400 hover:text-amber-500 hover:bg-amber-500/10'
+              }"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 ${isPinned ? 'fill-current' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 3H8v2l2 2v5l-3 3v2h5v4l1 1 1-1v-4h5v-2l-3-3V7l2-2V3z" />
+              </svg>
+            </button>
+            <!-- Delete Button -->
             <button
               type="button"
               data-delete-id="${item.id}"
+              title="刪除紀錄"
               aria-label="刪除紀錄"
               class="delete-btn p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition"
             >
@@ -493,7 +526,7 @@
 
         // Click item to load into top Hero card & scroll smoothly
         card.addEventListener('click', (e) => {
-          if (e.target.closest('.delete-btn')) return;
+          if (e.target.closest('.delete-btn') || e.target.closest('.pin-btn')) return;
           selectedEventId = item.id;
           targetDateInput.value = item.date;
           eventNameInput.value = item.name;
@@ -505,6 +538,20 @@
         });
 
         savedListContainer.appendChild(card);
+      });
+
+      // Attach pin handlers
+      document.querySelectorAll('.pin-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.getAttribute('data-pin-id');
+          const targetItem = savedEvents.find((ev) => ev.id === id);
+          if (!targetItem) return;
+          targetItem.pinned = !targetItem.pinned;
+          persistEvents();
+          renderSavedList();
+          showToast(targetItem.pinned ? `已置頂「${targetItem.name}」` : `已取消置頂「${targetItem.name}」`);
+        });
       });
 
       // Attach delete handlers
@@ -539,7 +586,10 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            savedEvents = parsed;
+            savedEvents = parsed.map((item) => ({
+              ...item,
+              pinned: Boolean(item.pinned)
+            }));
             return;
           }
         }
@@ -552,7 +602,8 @@
           id: 'default-iphone17',
           name: 'iPhone17六年',
           date: '2032-02-20',
-          includeToday: false
+          includeToday: false,
+          pinned: false
         }
       ];
       persistEvents();
@@ -613,7 +664,8 @@
         id: 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name: nameVal,
         date: dateVal,
-        includeToday: includeTodayVal
+        includeToday: includeTodayVal,
+        pinned: false
       };
 
       savedEvents.unshift(newRecord);
@@ -675,7 +727,8 @@
               id: r.id || 'evt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
               name: String(r.name || '未命名事件'),
               date: r.date,
-              includeToday: Boolean(r.includeToday)
+              includeToday: Boolean(r.includeToday),
+              pinned: Boolean(r.pinned)
             }));
 
           if (validRecords.length === 0) {
@@ -735,8 +788,9 @@
 
       loadEvents();
 
-      if (savedEvents.length > 0) {
-        const first = savedEvents[0];
+      const sorted = getSortedEvents();
+      if (sorted.length > 0) {
+        const first = sorted[0];
         selectedEventId = first.id;
         targetDateInput.value = first.date;
         eventNameInput.value = first.name;
